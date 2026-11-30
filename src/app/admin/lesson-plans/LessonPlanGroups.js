@@ -179,9 +179,133 @@ export default function LessonPlanGroups({ grouped }) {
   const router = useRouter()
   const [expanded, setExpanded] = useState({})
   const [renewTarget, setRenewTarget] = useState(null)
+  const [showCompleted, setShowCompleted] = useState(false)
   const refresh = () => router.refresh()
 
   const toggle = (key) => setExpanded(e => ({ ...e, [key]: !e[key] }))
+
+  const isAllDone = g => { const t = g.sessions.length; return t > 0 && g.sessions.filter(s => s.status === 'completed').length === t }
+  const activeGroups    = grouped.filter(g => !isAllDone(g))
+  const completedGroups = grouped.filter(g => isAllDone(g))
+
+  function renderGroup(group, gi) {
+    const key = group.group_id || `single-${gi}`
+    const isOpen = expanded[key]
+    const total = group.sessions.length
+    const completed = group.sessions.filter(s => s.status === 'completed').length
+    const allDone = completed === total && total > 0
+    const progress = total > 0 ? (completed / total) * 100 : 0
+    const isGroup = total > 1
+    const next = group.sessions.find(s => s.status === 'upcoming')
+
+    return (
+      <div key={key} style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)', borderRadius: '14px', overflow: 'hidden' }}>
+        <div
+          style={{ padding: '1.2rem 1.6rem', cursor: isGroup ? 'pointer' : 'default', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem' }}
+          onClick={() => isGroup && toggle(key)}
+        >
+          <div style={{ flex: 1 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.35rem', flexWrap: 'wrap' }}>
+              <span style={{ fontWeight: 600, color: '#fff', fontSize: '0.95rem' }}>{group.student?.name || 'Unknown Student'}</span>
+              {group.teacher?.name && (
+                <>
+                  <span style={{ fontSize: '0.72rem', color: 'rgba(255,255,255,0.3)' }}>with</span>
+                  <span style={{ fontSize: '0.88rem', color: 'rgba(255,255,255,0.6)' }}>{group.teacher.name}</span>
+                </>
+              )}
+              {[group.instrument, group.lesson_format, group.plan ? `${group.plan} Plan` : null].filter(Boolean).map(tag => (
+                <span key={tag} style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '100px', padding: '0.15rem 0.6rem', fontSize: '0.72rem', color: 'rgba(255,255,255,0.45)' }}>{tag}</span>
+              ))}
+            </div>
+
+            {next && (
+              <div style={{ fontSize: '0.8rem', color: 'rgba(255,255,255,0.4)' }}>
+                Next: {next.booking_date}{next.booking_time ? ` · ${next.booking_time.slice(0, 5)}` : ''} · {group.duration} min
+              </div>
+            )}
+
+            {isGroup && (
+              <div style={{ marginTop: '0.75rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.3rem' }}>
+                  <span style={{ fontSize: '0.72rem', color: 'rgba(255,255,255,0.4)', letterSpacing: '0.04em' }}>PROGRESS</span>
+                  <span style={{ fontSize: '0.78rem', fontWeight: 600, color: completed === total ? '#2ECC71' : '#E8633A' }}>
+                    {completed}/{total} sessions
+                  </span>
+                </div>
+                <div style={{ height: '5px', background: 'rgba(255,255,255,0.08)', borderRadius: '100px', overflow: 'hidden', width: '100%', maxWidth: '300px' }}>
+                  <div style={{
+                    height: '100%', width: `${progress}%`,
+                    background: completed === total ? '#2ECC71' : 'linear-gradient(to right, #E8633A, #f0854d)',
+                    borderRadius: '100px', transition: 'width 0.5s ease',
+                  }} />
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexShrink: 0 }}>
+            {allDone && (
+              <button
+                onClick={e => { e.stopPropagation(); setRenewTarget(group) }}
+                style={{
+                  padding: '0.3rem 0.8rem', borderRadius: '6px', cursor: 'pointer',
+                  border: '1px solid rgba(46,204,113,0.4)', background: 'rgba(46,204,113,0.08)',
+                  color: '#2ECC71', fontSize: '0.75rem', fontWeight: 500, fontFamily: 'inherit',
+                }}>
+                ↻ Renew
+              </button>
+            )}
+            {!isGroup && (
+              <StatusChanger session={group.sessions[0]} onChanged={refresh} />
+            )}
+            {isGroup && (
+              <span style={{ fontSize: '0.85rem', color: 'rgba(255,255,255,0.3)', userSelect: 'none' }}>
+                {isOpen ? '▲' : '▼'}
+              </span>
+            )}
+          </div>
+        </div>
+
+        {(isGroup && isOpen) && (
+          <div style={{ borderTop: '1px solid rgba(255,255,255,0.06)' }}>
+            {group.sessions.map((session, si) => (
+              <div key={session.id} style={{
+                padding: '0.9rem 1.6rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem',
+                borderBottom: si < group.sessions.length - 1 ? '1px solid rgba(255,255,255,0.04)' : 'none',
+                background: si % 2 === 0 ? 'transparent' : 'rgba(255,255,255,0.01)',
+                flexWrap: 'wrap',
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flex: 1, flexWrap: 'wrap' }}>
+                  <span style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: '1rem', color: 'rgba(232,99,58,0.4)', width: '28px' }}>
+                    {String(si + 1).padStart(2, '0')}
+                  </span>
+                  <div>
+                    <div style={{ fontSize: '0.85rem', color: '#fff' }}>
+                      {session.booking_date || 'No date set'}{session.booking_time ? ` · ${session.booking_time.slice(0, 5)}` : ''}
+                    </div>
+                    {session.admin_notes && (
+                      <div style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.35)', marginTop: '2px', fontStyle: 'italic' }}>{session.admin_notes}</div>
+                    )}
+                  </div>
+                  <EditTimeInline session={session} onSaved={refresh} />
+                </div>
+                <StatusChanger session={session} onChanged={refresh} />
+              </div>
+            ))}
+          </div>
+        )}
+
+        {!isGroup && (
+          <div style={{ borderTop: '1px solid rgba(255,255,255,0.05)', padding: '0.75rem 1.6rem', display: 'flex', alignItems: 'center', gap: '1rem' }}>
+            <span style={{ fontSize: '0.78rem', color: 'rgba(255,255,255,0.35)' }}>
+              {group.sessions[0].booking_date || 'No date'}{group.sessions[0].booking_time ? ` · ${group.sessions[0].booking_time.slice(0, 5)}` : ''}
+            </span>
+            <EditTimeInline session={group.sessions[0]} onSaved={refresh} />
+          </div>
+        )}
+      </div>
+    )
+  }
 
   return (
     <>
@@ -192,133 +316,39 @@ export default function LessonPlanGroups({ grouped }) {
         onRenewed={refresh}
       />
     )}
+
+    {/* Active plans */}
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-      {grouped.map((group, gi) => {
-        const key = group.group_id || `single-${gi}`
-        const isOpen = expanded[key]
-        const total = group.sessions.length
-        const completed = group.sessions.filter(s => s.status === 'completed').length
-        const allDone = completed === total && total > 0
-        const progress = total > 0 ? (completed / total) * 100 : 0
-        const isGroup = total > 1
-        const next = group.sessions.find(s => s.status === 'upcoming')
-
-        return (
-          <div key={key} style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)', borderRadius: '14px', overflow: 'hidden' }}>
-            {/* Group header */}
-            <div
-              style={{ padding: '1.2rem 1.6rem', cursor: isGroup ? 'pointer' : 'default', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem' }}
-              onClick={() => isGroup && toggle(key)}
-            >
-              <div style={{ flex: 1 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.35rem', flexWrap: 'wrap' }}>
-                  <span style={{ fontWeight: 600, color: '#fff', fontSize: '0.95rem' }}>{group.student?.name || 'Unknown Student'}</span>
-                  {group.teacher?.name && (
-                    <>
-                      <span style={{ fontSize: '0.72rem', color: 'rgba(255,255,255,0.3)' }}>with</span>
-                      <span style={{ fontSize: '0.88rem', color: 'rgba(255,255,255,0.6)' }}>{group.teacher.name}</span>
-                    </>
-                  )}
-                  {[group.instrument, group.lesson_format, group.plan ? `${group.plan} Plan` : null].filter(Boolean).map(tag => (
-                    <span key={tag} style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '100px', padding: '0.15rem 0.6rem', fontSize: '0.72rem', color: 'rgba(255,255,255,0.45)' }}>{tag}</span>
-                  ))}
-                </div>
-
-                {next && (
-                  <div style={{ fontSize: '0.8rem', color: 'rgba(255,255,255,0.4)' }}>
-                    Next: {next.booking_date}{next.booking_time ? ` · ${next.booking_time.slice(0, 5)}` : ''} · {group.duration} min
-                  </div>
-                )}
-
-                {/* Progress bar — only for grouped plans */}
-                {isGroup && (
-                  <div style={{ marginTop: '0.75rem' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.3rem' }}>
-                      <span style={{ fontSize: '0.72rem', color: 'rgba(255,255,255,0.4)', letterSpacing: '0.04em' }}>PROGRESS</span>
-                      <span style={{ fontSize: '0.78rem', fontWeight: 600, color: completed === total ? '#2ECC71' : '#E8633A' }}>
-                        {completed}/{total} sessions
-                      </span>
-                    </div>
-                    <div style={{ height: '5px', background: 'rgba(255,255,255,0.08)', borderRadius: '100px', overflow: 'hidden', width: '100%', maxWidth: '300px' }}>
-                      <div style={{
-                        height: '100%', width: `${progress}%`,
-                        background: completed === total ? '#2ECC71' : 'linear-gradient(to right, #E8633A, #f0854d)',
-                        borderRadius: '100px', transition: 'width 0.5s ease',
-                      }} />
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexShrink: 0 }}>
-                {allDone && (
-                  <button
-                    onClick={e => { e.stopPropagation(); setRenewTarget(group) }}
-                    style={{
-                      padding: '0.3rem 0.8rem', borderRadius: '6px', cursor: 'pointer',
-                      border: '1px solid rgba(46,204,113,0.4)', background: 'rgba(46,204,113,0.08)',
-                      color: '#2ECC71', fontSize: '0.75rem', fontWeight: 500, fontFamily: 'inherit',
-                    }}>
-                    ↻ Renew
-                  </button>
-                )}
-                {!isGroup && (
-                  <StatusChanger session={group.sessions[0]} onChanged={refresh} />
-                )}
-                {isGroup && (
-                  <span style={{ fontSize: '0.85rem', color: 'rgba(255,255,255,0.3)', userSelect: 'none' }}>
-                    {isOpen ? '▲' : '▼'}
-                  </span>
-                )}
-              </div>
-            </div>
-
-            {/* Expanded session list */}
-            {(isGroup && isOpen) && (
-              <div style={{ borderTop: '1px solid rgba(255,255,255,0.06)' }}>
-                {group.sessions.map((session, si) => {
-                  const s = STATUS_COLORS[session.status] || STATUS_COLORS.upcoming
-                  return (
-                    <div key={session.id} style={{
-                      padding: '0.9rem 1.6rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem',
-                      borderBottom: si < group.sessions.length - 1 ? '1px solid rgba(255,255,255,0.04)' : 'none',
-                      background: si % 2 === 0 ? 'transparent' : 'rgba(255,255,255,0.01)',
-                      flexWrap: 'wrap',
-                    }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flex: 1, flexWrap: 'wrap' }}>
-                        <span style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: '1rem', color: 'rgba(232,99,58,0.4)', width: '28px' }}>
-                          {String(si + 1).padStart(2, '0')}
-                        </span>
-                        <div>
-                          <div style={{ fontSize: '0.85rem', color: '#fff' }}>
-                            {session.booking_date || 'No date set'}{session.booking_time ? ` · ${session.booking_time.slice(0, 5)}` : ''}
-                          </div>
-                          {session.admin_notes && (
-                            <div style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.35)', marginTop: '2px', fontStyle: 'italic' }}>{session.admin_notes}</div>
-                          )}
-                        </div>
-                        <EditTimeInline session={session} onSaved={refresh} />
-                      </div>
-                      <StatusChanger session={session} onChanged={refresh} />
-                    </div>
-                  )
-                })}
-              </div>
-            )}
-
-            {/* Single session edit row (always shown) */}
-            {!isGroup && (
-              <div style={{ borderTop: '1px solid rgba(255,255,255,0.05)', padding: '0.75rem 1.6rem', display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                <span style={{ fontSize: '0.78rem', color: 'rgba(255,255,255,0.35)' }}>
-                  {group.sessions[0].booking_date || 'No date'}{group.sessions[0].booking_time ? ` · ${group.sessions[0].booking_time.slice(0, 5)}` : ''}
-                </span>
-                <EditTimeInline session={group.sessions[0]} onSaved={refresh} />
-              </div>
-            )}
-          </div>
-        )
-      })}
+      {activeGroups.map((group, gi) => renderGroup(group, gi))}
     </div>
+
+    {/* Completed plans section */}
+    {completedGroups.length > 0 && (
+      <div style={{ marginTop: '2.5rem' }}>
+        <button
+          onClick={() => setShowCompleted(v => !v)}
+          style={{
+            display: 'flex', alignItems: 'center', gap: '0.75rem', background: 'none', border: 'none',
+            cursor: 'pointer', padding: 0, marginBottom: '1.2rem', width: '100%',
+          }}
+        >
+          <span style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: '1.4rem', color: 'rgba(255,255,255,0.35)', letterSpacing: '0.05em' }}>
+            Completed Plans
+          </span>
+          <span style={{ background: 'rgba(74,144,217,0.15)', color: '#4A90D9', fontSize: '0.75rem', fontWeight: 600, borderRadius: '100px', padding: '0.2rem 0.65rem' }}>
+            {completedGroups.length}
+          </span>
+          <div style={{ flex: 1, height: '1px', background: 'rgba(255,255,255,0.07)' }} />
+          <span style={{ fontSize: '0.8rem', color: 'rgba(255,255,255,0.3)' }}>{showCompleted ? '▲' : '▼'}</span>
+        </button>
+
+        {showCompleted && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            {completedGroups.map((group, gi) => renderGroup(group, activeGroups.length + gi))}
+          </div>
+        )}
+      </div>
+    )}
     </>
   )
 }

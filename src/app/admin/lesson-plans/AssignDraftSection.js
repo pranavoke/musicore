@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 
-const PLAN_SESSIONS = { Single: 1, Monthly: 4, Quarterly: 12 }
+const PLAN_SESSIONS = { Single: 1, Monthly: 4, 'Bi-Monthly': 8, Quarterly: 12, 'Semi-Annual': 24 }
 
 function addWeeks(dateStr, weeks) {
   const d = new Date(dateStr)
@@ -243,17 +243,17 @@ export default function AssignDraftSection({ drafts, teachers }) {
                   {/* Plan override */}
                   <div style={{ marginBottom: '1rem' }}>
                     <label style={labelStyle}>Plan</label>
-                    <div style={{ display: 'flex', gap: '0.5rem' }}>
-                      {['Single', 'Monthly', 'Quarterly'].map(p => (
+                    <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+                      {Object.entries(PLAN_SESSIONS).map(([p, count]) => (
                         <button key={p} type="button" onClick={() => set('plan', p)} style={{
-                          flex: 1, padding: '0.5rem 0.3rem', borderRadius: '8px', cursor: 'pointer', textAlign: 'center',
+                          flex: '1 1 0', minWidth: '70px', padding: '0.5rem 0.2rem', borderRadius: '8px', cursor: 'pointer', textAlign: 'center',
                           border: form.plan === p ? '1px solid #E8633A' : '1px solid rgba(255,255,255,0.1)',
                           background: form.plan === p ? 'rgba(232,99,58,0.12)' : 'rgba(255,255,255,0.03)',
                           fontFamily: 'inherit', transition: 'all 0.15s',
                         }}>
-                          <div style={{ fontSize: '0.82rem', fontWeight: 500, color: form.plan === p ? '#E8633A' : 'rgba(255,255,255,0.6)' }}>{p}</div>
-                          <div style={{ fontSize: '0.68rem', color: 'rgba(255,255,255,0.3)', marginTop: '2px' }}>
-                            {PLAN_SESSIONS[p]} session{PLAN_SESSIONS[p] > 1 ? 's' : ''}
+                          <div style={{ fontSize: '0.78rem', fontWeight: 500, color: form.plan === p ? '#E8633A' : 'rgba(255,255,255,0.6)' }}>{p}</div>
+                          <div style={{ fontSize: '0.65rem', color: 'rgba(255,255,255,0.3)', marginTop: '2px' }}>
+                            {count} session{count > 1 ? 's' : ''}
                           </div>
                         </button>
                       ))}
